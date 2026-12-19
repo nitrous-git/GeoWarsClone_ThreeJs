@@ -1,4 +1,4 @@
-import { TAU,N,clamp,PULSE_RADIUS,PULSE_DURATION } from '../game/rules.js';
+import { TAU,WEAPONS,N,clamp,PULSE_RADIUS,PULSE_DURATION } from '../game/rules.js';
 export const PARTICLE_CAPACITY=11000;
 const spectrum=[0x54dfff,0xa481ff,0xfe69ca,0xffb43f,0x92ffb4,0xffe8be];
 export class Effects {
@@ -7,12 +7,13 @@ export class Effects {
     this.pool=Array.from({length:PARTICLE_CAPACITY},()=>({life:0}));this.reset();
   }
   reset(){
-    this.head=0;this.tick=0;this.flares=[];this.rings=[];this.delayed=[];this.shake=0;
+    this.engine=null;this.streams=[null,null];this.head=0;this.tick=0;this.flares=[];this.rings=[];this.delayed=[];this.shake=0;
     for(const p of this.pool)p.life=0;
   }
-  spark(x,y,a,v,c,life,width,length,drag=3,spin=0){
+  spark(x,y,a,v,c,life,width,length,drag=3,spin=0,previous=null){
     const p=this.pool[this.head];this.head=(this.head+1)%PARTICLE_CAPACITY;
-    Object.assign(p,{x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,c,life,max:life,width,length,drag,spin});
+    Object.assign(p,{x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,c,life,max:life,width,length,drag,spin,previous,born:this.tick});
+    return p;
   }
   burst(x,y,n,c,speed,kind=''){
     n=Math.max(1,Math.round(n*(this.settings.quality==='standard'?.48:1)*(this.settings.reduced?.42:1)));
@@ -70,6 +71,9 @@ export class Effects {
       this.shake=death?.95:.6;
     }else if(type==='arrive'||type==='impact'||type==='wall'){
       this.burst(x,y,type==='arrive'?9:5,c,type==='arrive'?5:9);
+    }else if(type==='heal'){
+      this.ring(x,y,4,0x5affad,.42);
+      this.burst(x,y,36,0x53ffa3,12);
     }else if(type==='upgrade'){this.ring(x,y,6,0xd8ff74,.65);this.burst(x,y,28,0xe1ff8c,13);}
   }
   advance(dt){
@@ -91,8 +95,8 @@ export class Effects {
     this.exhaust(world.player);this.tick++;
     if(this.tick%2!==0)return;
     for(const b of world.shots){
-      const a=Math.atan2(b.vy,b.vx);
-      this.spark(b.x,b.y,a,2.6,0xff942e,.16,.12,1.15,.5);
+      const a=b.heading??Math.atan2(b.vy,b.vx);
+      this.spark(b.x,b.y,a,2.6,WEAPONS[b.tier]?.color??0xff942e,.16,.12,1.15,.5);
     }
     if(this.tick%4!==0)return;
     for(const e of world.enemies){
@@ -103,17 +107,47 @@ export class Effects {
   }
   exhaust(p){
     const thrust=p.throttle||0;
-    if(thrust<.025)return;
+    this.engine=thrust>=.025 && p.hull!==0?p:null;
+    if(!this.engine){this.streams.fill(null);return;}
     const a=p.a+Math.PI,c=Math.cos(a),s=Math.sin(a);
+    const reduced=this.settings.reduced,high=this.settings.quality!=='standard';
+    const phase=this.tick*.41;
+    // Mirrored streams expand and cross behind the ship. Keep old sparks
+    // in world space so turns peel away from the nozzles.
+    const wave=Math.sin(phase)*(reduced?.14:.34)*thrust;
     for(const side of [-1,1]){
       const x=p.x+c*.87-s*side*.63,y=p.y+s*.87+c*side*.63;
-      const oscillation=side*Math.sin(this.tick*.38)*.27;
-      this.spark(x,y,a+oscillation+(Math.random()-.5)*.16,9+thrust*22,0x4299ff,
-        .13+thrust*.29,.15,.94,2,side*Math.sin(this.tick*.2)*2);
-      this.spark(x,y,a,5+thrust*18,0xd4fdff,.11+thrust*.12,.16,.65,2);
+      const angle=a+side*wave;
+      const stream=side<0?0:1;
+      this.streams[stream]=this.spark(x,y,angle,9+thrust*23,0x359aff,.13+thrust*.33,.12,.81,2,
+        side*Math.cos(phase)*thrust*1.25,this.streams[stream]);
+      this.spark(x,y,angle,5+thrust*18,0x449fff,.09+thrust*.13,.13,.74,2);
+      if(reduced)continue;
+      if(high||this.tick%2===0){
+        this.spark(x,y,a-side*wave*.73,10+thrust*21,0x47adff,.12+thrust*.26,.14,1.06,2);
+      }
+      if(high||this.tick%2===1){
+        const scatter=(Math.random()-.5)*.64;
+        this.spark(x,y,angle+scatter,9+thrust*(16+Math.random()*19),
+          Math.random()<.3?0x62baff:0x369dff,.1+thrust*(.13+Math.random()*.31),
+          .065+Math.random()*.05,.23+Math.random()*.47,1.8);
+      }
+    }
+  }
+  drawNozzleGlow(ink,reduce){
+    const p=this.engine;
+    if(!p||p.hull===0)return;
+    const t=p.throttle,c=-Math.cos(p.a),s=-Math.sin(p.a);
+    const pulse=reduce?0:.07*Math.sin(this.tick*.73)+.04*Math.sin(this.tick*1.21);
+    const power=(1+pulse)*Math.min(1,t*3)*(reduce?.5:1);
+    for(const side of [-1,1]){
+      const x=p.x+c*.87-s*side*.63,y=p.y+s*.87+c*side*.63;
+      ink.halo(x,y,.55+.8*t,0x308fff,.39*power);
+      ink.halo(x,y,.42,0x449fff,.8*power);
     }
   }
   draw(ink,reduce){
+    this.drawNozzleGlow(ink,reduce);
     for(const f of this.flares){
       const k=f.life/f.max,bright=reduce?.32:1;
       ink.halo(f.x,f.y,f.size*(1.4-.55*k),f.c,k*k*.78*bright);
@@ -122,6 +156,14 @@ export class Effects {
     }
     for(const p of this.pool){
       if(p.life<=0)continue;
+      // Break the ribbon on sharp turns and when the pool recycles a spark.
+      const prev=p.previous;
+      if(prev && prev.life>0 && prev.born===p.born-1 &&
+          Math.hypot(prev.x-p.x,prev.y-p.y)<3.6){
+        const fade=prev.life/prev.max*(reduce?.32:.56);
+        ink.stroke(p.x,p.y,prev.x,prev.y,.095,0x389dff,fade);
+        if(!reduce)ink.stroke(p.x,p.y,prev.x,prev.y,.32,0x247eff,fade*.24);
+      }
       const speed=Math.max(.01,Math.hypot(p.vx,p.vy)),k=p.length*(.25+.75*p.life/p.max)/speed;
       ink.stroke(p.x,p.y,p.x-p.vx*k,p.y-p.vy*k,p.width,p.c,(reduce?.6:1)*clamp(p.life/p.max*2,0,1),.025);
     }

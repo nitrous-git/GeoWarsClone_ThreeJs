@@ -2,7 +2,7 @@ import { clock,digits,PULSE_TIME,WEAPONS } from '../game/rules.js';
 export const $=id=>document.getElementById(id);
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
 const button=(id,label)=>'<button id="'+id+'">'+label+'</button>';
-const titles=['I','II','III','IV'];
+const titles=['I','II','III','IV','V','VI','VII','VIII','IX','X'];
 export class Interface {
   constructor(profile,actions) {
     this.profile=profile;this.actions=actions;this.panel=null;this.home=true;this.toast=0;this.hudTime=0;
@@ -69,7 +69,7 @@ export class Interface {
         ['◎','#ffac76','Singularity','Bends shots and draws ships inward. Break the core to clear a radius.']
       ].map(([shape,c,n,d])=>'<div class="entry"><b><i class="enemy-dot" style="color:'+c+'">'+shape+'</i>'+n+'</b><p>'+d+'</p></div>').join('');
       this.shell(name,'Flight systems / Reference','How to play','<div class="subnav"><button id="tab-controls" aria-pressed="'+(tab==='controls')+'">Controls</button><button id="tab-threats" aria-pressed="'+(tab==='threats')+'">Field index</button></div>'+
-        (tab==='controls'?controls:threats)+'<p>Collect four gold flux shards to raise your multiplier. Hull damage resets it. Score unlocks stronger lances at 1,500, 4,500 and 12,000.</p>');
+        (tab==='controls'?controls:threats)+'<p>Collect four gold flux shards to raise your multiplier. Hull damage resets it. Score unlocks ten weapons through 200,000. The last six then rotate every 60,000 points.</p>');
       for(const v of ['controls','threats'])$('tab-'+v).onclick=()=>{this.open('manual',v);$('tab-'+v).focus();};
     }else if(name==='settings'){
       const check=(key,label)=>'<div class="row"><label for="opt-'+key+'">'+label+'</label><input type="checkbox" id="opt-'+key+'" '+(s[key]?'checked':'')+'></div>';

@@ -14,8 +14,8 @@ export function sprites(world,visit){
     visit(tile,e.x,e.y,angle,e.r*3.4,e.r*3.4,e.hit>0?2.5:1.25);
   }
   for(const b of world.shots){
-    const scale=1+.065*(b.tier||0);
-    visit(5,b.x,b.y,Math.atan2(b.vy,b.vx),2.7*scale,1.25*scale,2);
+    const scale=1+.065*Math.min(3,b.tier||0);
+    visit(5,b.x,b.y,b.heading??Math.atan2(b.vy,b.vx),2.7*scale,1.25*scale,2);
   }
   const p=world.player;
   if(!world.over)visit(0,p.x,p.y,p.a+Math.PI/2,3.65,3.65,1.35);

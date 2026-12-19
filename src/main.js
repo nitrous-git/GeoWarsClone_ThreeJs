@@ -8,7 +8,9 @@ import { createDisplay } from './render/display.js';
 
 export async function start(){
   const profile=readProfile(),settings=profile.settings,world=new World();
-  const display=await createDisplay($('screen'),world,settings),audio=new Synth(settings);
+  const audio=new Synth(settings);
+  audio.start();
+  const display=await createDisplay($('screen'),world,settings);
   let state='menu',last=performance.now(),accumulator=0,sceneTime=0,dying=0,prior=profile.best;
   let frameId,stopped=false,contextLost=false,lastPaint=-Infinity;
   let ui,input,lab;
@@ -59,7 +61,8 @@ export async function start(){
     for(const event of world.events){
       display.effects.event(event);audio.event(event);
       if(event.type==='sector')ui.message('Sector '+String(event.sector).padStart(2,'0'),event.name,1.7);
-      if(event.type==='upgrade')ui.message('Weapon evolved',WEAPONS[event.tier].name,1.65);
+      if(event.type==='upgrade')ui.message(event.rotation?'Weapon shift':'Weapon evolved',WEAPONS[event.tier].name,1.65);
+      if(event.type==='heal')ui.message('Hull repaired','+1 HP',1);
       if(event.type==='damage')ui.message('Hull breach',world.player.hull+' remaining',1.05);
     }
     world.events.length=0;

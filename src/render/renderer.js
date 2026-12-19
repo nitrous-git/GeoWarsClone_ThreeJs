@@ -21,7 +21,7 @@ function makeNoise(){
 class GridView {
   constructor(scene,grid){
     const {cols,rows,sx,sy}=grid,n=rows*cols;
-    this.base=new Float32Array(n*3);this.coords=new Float32Array(n*3);const index=[];
+    this.base=new Float32Array(n*3);this.coords=new Float32Array(n*3);this.pulls=new Float32Array(n*2);const index=[];
     for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
       const k=j*cols+i;this.base[k*3]=i*sx-ARENA.halfWidth;this.base[k*3+1]=j*sy-ARENA.halfHeight;
       if(i+1<cols)index.push(k,k+1);if(j+1<rows)index.push(k,k+cols);
@@ -29,18 +29,26 @@ class GridView {
     this.geo=new T.BufferGeometry();this.geo.setIndex(index);
     this.geo.setAttribute('position',new T.BufferAttribute(this.coords,3).setUsage(T.DynamicDrawUsage));
     this.geo.setAttribute('rest',new T.BufferAttribute(this.base,3));
-    this.mat=material(`attribute vec3 rest;varying float strain;varying vec2 location;
-      void main(){strain=length(position.xy-rest.xy);location=rest.xy;
+    this.geo.setAttribute('pull',new T.BufferAttribute(this.pulls,2).setUsage(T.DynamicDrawUsage));
+    this.mat=material(`attribute vec3 rest;attribute vec2 pull;varying float strain,gravity;varying vec2 location;
+      void main(){strain=length(position.xy-rest.xy-pull);gravity=length(pull);location=rest.xy;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      `varying float strain;varying vec2 location;void main(){
+      `varying float strain,gravity;varying vec2 location;void main(){
       float belt=.5+.5*sin(location.x*.055+location.y*.124);
       vec3 base=mix(vec3(.034,.054,.19),vec3(.051,.10,.31),belt);
-      gl_FragColor=vec4(base+vec3(.13,.20,.64)*min(1.65,strain),.84);}`,{},
+      vec3 tidal=vec3(.055,.13,.33)*smoothstep(1.,13.,gravity);
+      gl_FragColor=vec4(base+vec3(.13,.20,.64)*min(1.65,strain)+tidal,.84);}`,{},
       {transparent:true,blending:additive});
     const m=new T.LineSegments(this.geo,this.mat);m.frustumCulled=false;m.renderOrder=1;scene.add(m);
   }
   sync(g){
-    for(let i=0;i<g.x.length;i++){const k=i*3;this.coords[k]=this.base[k]+g.x[i];this.coords[k+1]=this.base[k+1]+g.y[i];}
+    for(let i=0;i<g.x.length;i++){
+      const k=i*3,p=i*2;
+      this.pulls[p]=g.warpX[i];this.pulls[p+1]=g.warpY[i];
+      this.coords[k]=this.base[k]+g.x[i]*g.compression[i]+g.warpX[i];
+      this.coords[k+1]=this.base[k+1]+g.y[i]*g.compression[i]+g.warpY[i];
+    }
+    this.geo.attributes.pull.needsUpdate=true;
     this.geo.attributes.position.needsUpdate=true;
   }
   dispose(){this.geo.dispose();this.mat.dispose();}
@@ -106,7 +114,7 @@ export class Display {
       m.material.uniforms.time.value=t+e.phase;
       m.material.uniforms.hot.value=e.hit*8+(1-e.hp/10)*.24;
       this.lenses[holes].set(.5+(e.x-this.camera.position.x)/(2*this.hw),.5+(e.y-this.camera.position.y)/(2*this.hh),5/this.hh,1);
-      orbitTrails(this.fx,e,this.settings.quality==='standard');
+      orbitTrails(this.fx,e,this.settings.quality==='standard',this.settings.reduced);
       holes++;
     }
     for(let i=holes;i<2;i++){this.holes[i].visible=false;this.lenses[i].w=0;}

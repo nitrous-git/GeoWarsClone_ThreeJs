@@ -18,7 +18,7 @@ export class World {
   reset(seed=Date.now()) {
     this.random=rng(seed);this.time=0;this.score=0;this.kills=0;this.flux=0;this.chain=0;
     this.mult=1;this.maxMult=1;this.tier=0;this.volleyIndex=0;this.rotation=0;this.over=false;this.sequence=0;this.spinnerSequence=0;
-    this.player={x:0,y:0,vx:0,vy:0,a:Math.PI/2,aim:Math.PI/2,throttle:0,hull:3,grace:1.5,fire:0,pulse:0};
+    this.player={x:0,y:0,vx:0,vy:0,a:Math.PI/2,aim:Math.PI/2,throttle:0,hull:5,grace:1.5,fire:0,pulse:0};
     this.wave=null;this.enemies=[];this.shots=[];this.shards=[];this.events=[];
     this.director.reset();this.grid.reset();this.bins.build([]);
   }

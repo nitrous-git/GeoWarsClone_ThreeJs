@@ -8,9 +8,13 @@ import { createDisplay } from './render/display.js';
 
 export async function start(){
   const profile=readProfile(),settings=profile.settings,world=new World();
+  // The arcade build always begins in Follow Player, regardless of saved camera preferences.
+  settings.camera='follow';
   const audio=new Synth(settings);
   audio.start();
   const display=await createDisplay($('screen'),world,settings);
+  function resetStartingCamera(){settings.camera='follow';display.resetCamera(world.player);}
+  resetStartingCamera();
   let state='menu',last=performance.now(),accumulator=0,sceneTime=0,dying=0,prior=profile.best;
   let frameId,stopped=false,contextLost=false,lastPaint=-Infinity;
   let ui,input,lab;
@@ -20,7 +24,7 @@ export async function start(){
   }
   function newRun(){
     if(contextLost)return;
-    audio.unlock();audio.chirp();world.reset();display.effects.reset();display.resetCamera(world.player);prior=profile.best;sceneTime=0;
+    audio.unlock();audio.chirp();world.reset();display.effects.reset();resetStartingCamera();prior=profile.best;sceneTime=0;
     enter('play');ui.tick(world,0,true);$('screen').focus({preventScroll:true});
   }
   function pause(){if(state==='play'){enter('pause');ui.open('pause');}}
@@ -32,7 +36,7 @@ export async function start(){
     enter('results');ui.tick(world,0,true);ui.results(world,prior);
   }
   function menu(){
-    lab?.dispose();lab=null;world.reset();display.effects.reset();display.resetCamera(world.player);sceneTime=0;enter('menu');$('launch').focus({preventScroll:true});
+    lab?.dispose();lab=null;world.reset();display.effects.reset();resetStartingCamera();sceneTime=0;enter('menu');$('launch').focus({preventScroll:true});
   }
   function back(){
     if(ui.panel==='settings'||ui.panel==='manual'){

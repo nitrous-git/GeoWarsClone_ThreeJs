@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/game/world.js';
-import { Lattice } from '../src/game/lattice.js';
-import { STEP, WEAPONS } from '../src/game/rules.js';
+import { Lattice, VORTEX_RADIUS } from '../src/game/lattice.js';
+import { ARENA, STEP, WEAPONS } from '../src/game/rules.js';
 
 const idle={mx:0,my:0,a:0,fire:false};
 function arena(tier=0){
@@ -67,18 +67,63 @@ test('weaving shots cross the aim line and hit on their curved path',()=>{
   assert.ok(b.dead && e.dead);
 });
 
-test('vortex pulls and twists locally, with pinned edges and recovery',()=>{
-  const g=new Lattice(),k=25*g.cols+48;
-  for(let i=1;i<=180;i++){g.vortex(0,0,i*STEP,STEP);g.step(STEP);}
-  assert.ok(g.x[k]<-3 && g.y[k]>1.8);
-  assert.ok(Math.abs(g.x[k+17])<.1);
-  for(let i=1;i<=120;i++){
-    g.vortex(48,25,i*STEP,STEP);g.vortex(47,26,i*STEP,STEP);g.step(STEP);
+
+test('vortex compresses a wide region and winds tightly into the core',()=>{
+  const g=new Lattice(),center=25*g.cols+41;
+  for(let i=1;i<=180;i++){g.vortex(0,0,i*STEP);g.step(STEP);}
+  const distance=i=>Math.hypot(i*g.sx+g.warpX[center+i],g.warpY[center+i]);
+  const outer=Math.ceil(VORTEX_RADIUS/g.sx);
+  assert.ok(distance(8)<1.6); // ten units of grid compress to just outside the core
+  assert.ok(distance(16)<12); // substantial pull even twenty units away
+  assert.ok(g.warpY[center+16]>7); // spiral rather than radial shrinking alone
+  assert.ok(distance(24)<24*g.sx); // visible even thirty units away
+  assert.equal(g.warpX[center+outer],0);
+  assert.equal(g.warpY[center+outer],0);
+  assert.ok(g.compression[center+8]<.18);
+  assert.ok(g.x.every(x=>x===0)&&g.y.every(y=>y===0)); // no membrane interference
+});
+
+test('two competing vortex fields keep geometry finite, inside the arena and pinned at the boundary',()=>{
+  const g=new Lattice();
+  for(let i=1;i<=180;i++){
+    g.vortex(44,24,i*STEP);g.vortex(35,19,i*STEP);g.step(STEP);
   }
-  for(const arr of [g.x,g.y])arr.forEach((value,i)=>{
-    assert.ok(Math.abs(value)<=5);
-    if(i%g.cols===0 || i%g.cols===g.cols-1 || i<g.cols || i>=arr.length-g.cols)assert.equal(value,0);
-  });
+  for(let j=0;j<g.rows;j++)for(let i=0;i<g.cols;i++){
+    const k=j*g.cols+i;
+    const x=i*g.sx-ARENA.halfWidth+g.warpX[k],y=j*g.sy-ARENA.halfHeight+g.warpY[k];
+    assert.ok(Number.isFinite(x+y));
+    assert.ok(Math.abs(x)<=ARENA.halfWidth+1e-5);
+    assert.ok(Math.abs(y)<=ARENA.halfHeight+1e-5);
+    assert.ok(g.compression[k]>.08&&g.compression[k]<=1);
+    if(i===0||i===g.cols-1||j===0||j===g.rows-1){
+      assert.equal(g.warpX[k],0);
+      assert.equal(g.warpY[k],0);
+      assert.equal(g.compression[k],1);
+    }
+  }
+  // The field dissipates while the existing spring grid can still rebound.
+  g.impulse(40,20,24,150);
+  g.step(STEP);
+  assert.ok(g.x.some(x=>x!==0));
   for(let i=0;i<240;i++)g.step(STEP);
+  assert.ok(Math.max(...g.warpX.map(Math.abs),...g.warpY.map(Math.abs))<.001);
   assert.ok(Math.max(...g.x.map(Math.abs),...g.y.map(Math.abs))<.05);
+  g.vortex(0,0,1);g.step(STEP);g.reset();
+  assert.ok(g.warpX.every(x=>x===0)&&g.warpY.every(y=>y===0));
+  assert.ok(g.compression.every(x=>x===1));
+});
+
+test('activation waits for the warning and destruction releases the wide field',()=>{
+  const w=arena();
+  w.player.x=-30;w.player.y=-15;
+  const well=w.spawn('well',12,4);
+  w.step(STEP,idle);
+  assert.ok(w.grid.warpX.every(x=>x===0));
+  well.warn=0;
+  for(let i=0;i<120;i++)w.step(STEP,idle);
+  const peak=Math.max(...w.grid.warpX.map(Math.abs));
+  assert.ok(peak>10);
+  w.destroy(well,false);
+  for(let i=0;i<120;i++)w.step(STEP,idle);
+  assert.ok(Math.max(...w.grid.warpX.map(Math.abs))<peak*.001);
 });

@@ -54,7 +54,7 @@ export class CanvasDisplay {
   grid(g){
     const {cols,rows,sx,sy}=g,{halfWidth:W,halfHeight:H}=ARENA,c=this.c;
     const point=(k,j,i,move)=>{
-      const x=i*sx-W+g.x[k],y=j*sy-H+g.y[k];if(move)c.moveTo(x,y);else c.lineTo(x,y);
+      const x=i*sx-W+g.x[k]*g.compression[k]+g.warpX[k],y=j*sy-H+g.y[k]*g.compression[k]+g.warpY[k];if(move)c.moveTo(x,y);else c.lineTo(x,y);
     };
     c.lineWidth=.072;c.strokeStyle='#1b3380';c.globalAlpha=.84;c.beginPath();
     for(let j=0;j<rows;j++)for(let i=0;i<cols;i++)point(j*cols+i,j,i,i===0);
@@ -62,6 +62,15 @@ export class CanvasDisplay {
     c.stroke();c.strokeStyle='#536ef2';c.beginPath();
     for(let j=1;j<rows-1;j++)for(let i=1;i<cols-1;i++){
       const k=j*cols+i;if(Math.abs(g.x[k])+Math.abs(g.y[k])<.4)continue;
+      point(k-1,j,i-1,true);point(k,j,i,false);point(k+cols,j+1,i,false);
+    }
+    c.stroke();
+    // Keep the wide inflow readable, with a luminous band where the grid
+    // stretches. This is independent of the normal shot-wake highlights.
+    c.strokeStyle='#365ba9';c.globalAlpha=.72;c.beginPath();
+    for(let j=1;j<rows-1;j++)for(let i=1;i<cols-1;i++){
+      const k=j*cols+i;
+      if(Math.hypot(g.warpX[k],g.warpY[k])<3)continue;
       point(k-1,j,i-1,true);point(k,j,i,false);point(k+cols,j+1,i,false);
     }
     c.stroke();c.globalAlpha=1;

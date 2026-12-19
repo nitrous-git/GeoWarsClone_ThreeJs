@@ -112,7 +112,7 @@ export class World {
     }
     if(e.type==='well'){
       advanceOrbits(e,dt);
-      this.grid.vortex(e.x,e.y,e.orbitTick*dt,dt);
+      this.grid.vortex(e.x,e.y,e.orbitTick*dt);
       const dx=e.x-p.x,dy=e.y-p.y,d=Math.hypot(dx,dy);
       if(d>1 && d<15){const pull=12*(1-d/15)**2*dt/d;p.x+=dx*pull;p.y+=dy*pull;}
       return;

@@ -1,5 +1,6 @@
 import { pen } from './pen.js';
 import { N, TAU, WEAPONS } from '../game/rules.js';
+import { VORTEX_RADIUS } from '../game/lattice.js';
 
 export function craft(ink,p,t){
   const dx=Math.cos(p.aim),dy=Math.sin(p.aim);
@@ -35,14 +36,23 @@ export function glyph(ink,e,t){
   }
 }
 export function orbitTrails(ink,e,standard,reduced){
-  // Infall tracers fade before the hot disc. Only the grid and light move.
-  if(!reduced)for(let i=0;i<24;i++){
-    const u=(e.age*.55+i/24)%1,r=13-9*u;
-    const a=e.phase+i*2.4+u*u*1.9,tail=a-.035-.065*u;
-    const alpha=.62*Math.sin(Math.PI*u);
-    ink.stroke(e.x+r*Math.cos(a),e.y+r*Math.sin(a),
-      e.x+(r+.55)*Math.cos(tail),e.y+(r+.55)*Math.sin(tail),.086,
-      i%3?0x78caff:0xffc579,alpha,0);
+  // Long, accelerating streams make the motion of the compressed region
+  // visible. The streaks start near the outer edge and vanish at the disc.
+  if(!reduced){
+    const count=standard?30:54;
+    for(let i=0;i<count;i++){
+      const u=(e.age*.62+i/count)%1,base=e.phase+i*2.399963;
+      const r=VORTEX_RADIUS*.88-(VORTEX_RADIUS*.88-2.5)*u**1.6;
+      const a=base+2.45*u*u;
+      const alpha=.72*Math.sin(Math.PI*u)**.75;
+      let x=e.x+r*Math.cos(a),y=e.y+r*Math.sin(a);
+      for(let j=1;j<=3;j++){
+        const v=Math.max(0,u-j*.018),rr=VORTEX_RADIUS*.88-(VORTEX_RADIUS*.88-2.5)*v**1.6;
+        const aa=base+2.45*v*v,xx=e.x+rr*Math.cos(aa),yy=e.y+rr*Math.sin(aa);
+        ink.stroke(x,y,xx,yy,.10-.016*j,i%4?0x83cfff:0xffbc76,alpha*(1-(j-1)/3),alpha*(1-j/3));
+        x=xx;y=yy;
+      }
+    }
   }
   for(let i=0;i<e.orbits.length;i+=standard?2:1){
     const p=e.orbits[i],h=p.history;

@@ -71,6 +71,9 @@ export class Effects {
       this.shake=death?.95:.6;
     }else if(type==='arrive'||type==='impact'||type==='wall'){
       this.burst(x,y,type==='arrive'?9:5,c,type==='arrive'?5:9);
+    }else if(type==='heal'){
+      this.ring(x,y,4,0x5affad,.42);
+      this.burst(x,y,36,0x53ffa3,12);
     }else if(type==='upgrade'){this.ring(x,y,6,0xd8ff74,.65);this.burst(x,y,28,0xe1ff8c,13);}
   }
   advance(dt){

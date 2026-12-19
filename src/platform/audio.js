@@ -61,6 +61,7 @@ export class Synth {
       case 'lock':tone(287,360,.17,.14,'triangle');tone(360,510,.14,.12,'triangle',.14);break;
       case 'arrive':tone(e.kind==='well'?150:410,e.kind==='well'?52:260,.19,.085,'sine');break;
       case 'flux':tone(920,1400+e.mult*55,.095,.11,'sine');break;
+      case 'heal':tone(660,880,.14,.16,'sine');tone(990,1320,.22,.15,'sine',.09);break;
       case 'upgrade':[523,659,784,1046].forEach((f,i)=>tone(f,f*1.015,.19,.2,'triangle',i*.07));break;
       case 'sector':tone(220,220,.16,.105,'sine');tone(330,330,.23,.09,'sine',.12);break;
     }

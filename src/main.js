@@ -60,6 +60,7 @@ export async function start(){
       display.effects.event(event);audio.event(event);
       if(event.type==='sector')ui.message('Sector '+String(event.sector).padStart(2,'0'),event.name,1.7);
       if(event.type==='upgrade')ui.message(event.rotation?'Weapon shift':'Weapon evolved',WEAPONS[event.tier].name,1.65);
+      if(event.type==='heal')ui.message('Hull repaired','+1 HP',1);
       if(event.type==='damage')ui.message('Hull breach',world.player.hull+' remaining',1.05);
     }
     world.events.length=0;

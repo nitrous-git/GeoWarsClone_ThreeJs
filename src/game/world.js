@@ -6,6 +6,7 @@ import { Lattice } from './lattice.js';
 import { SpatialBins, segmentCircle } from './spatial.js';
 
 const {halfWidth:W,halfHeight:H}=ARENA;
+const MAX_HULL=5;
 const compact=items=>{let n=0;for(const item of items) if(!item.dead)items[n++]=item;items.length=n;};
 function steer(e, a, speed, gain) {
   e.vx+=(Math.cos(a)*speed-e.vx)*gain;
@@ -18,7 +19,8 @@ export class World {
   reset(seed=Date.now()) {
     this.random=rng(seed);this.time=0;this.score=0;this.kills=0;this.flux=0;this.chain=0;
     this.mult=1;this.maxMult=1;this.tier=0;this.volleyIndex=0;this.rotation=0;this.over=false;this.sequence=0;this.spinnerSequence=0;
-    this.player={x:0,y:0,vx:0,vy:0,a:Math.PI/2,aim:Math.PI/2,throttle:0,hull:5,grace:1.5,fire:0,pulse:0};
+    this.player={x:0,y:0,vx:0,vy:0,a:Math.PI/2,aim:Math.PI/2,throttle:0,hull:MAX_HULL,grace:1.5,fire:0,pulse:0};
+    this.healthPack=null;this.nextHealth=35;
     this.wave=null;this.enemies=[];this.shots=[];this.shards=[];this.events=[];
     this.director.reset();this.grid.reset();this.bins.build([]);
   }
@@ -209,6 +211,29 @@ export class World {
       if(b.life>0)this.events.push({type:'wall',x:clamp(x,-W,W),y:clamp(y,-H,H)});
     } else { b.x=x;b.y=y;this.grid.wake(x,y,b.vx,b.vy,dt); }
   }
+  updateHealthPack(){
+    const p=this.player,pack=this.healthPack;
+    if(pack){
+      if(this.time>=pack.expires)this.healthPack=null;
+      else if(p.hull<MAX_HULL && Math.hypot(p.x-pack.x,p.y-pack.y)<=2){
+        this.healthPack=null;p.hull++;
+        this.events.push({type:'heal',x:pack.x,y:pack.y});
+      }
+      return;
+    }
+    if(this.time<this.nextHealth || p.hull>=MAX_HULL)return;
+    // Search nearby without consuming the encounter director's random sequence.
+    for(let i=0;i<12;i++){
+      const a=this.time*2+i*TAU/12;
+      const x=p.x+13*Math.cos(a),y=p.y+13*Math.sin(a);
+      if(Math.abs(x)>W-3||Math.abs(y)>H-3)continue;
+      if(this.enemies.some(e=>!e.dead && Math.hypot(e.x-x,e.y-y)<(e.type==='well'?12:6)))continue;
+      this.healthPack={x,y,expires:this.time+16};
+      this.nextHealth=this.time+Math.max(30,45-5*Math.floor(this.time/60));
+      return;
+    }
+    this.nextHealth=this.time+.5;
+  }
   step(dt,input) {
     if(this.over)return;
     this.time+=dt;this.director.step(this);
@@ -229,6 +254,7 @@ export class World {
       if(p.throttle>.05)p.a=Math.atan2(p.vy,p.vx);
     }
     p.x=clamp(p.x+p.vx*dt,-W+.9,W-.9);p.y=clamp(p.y+p.vy*dt,-H+.9,H-.9);
+    this.updateHealthPack();
     if(Number.isFinite(input.a))p.aim=input.a;
     if(input.pulse)this.pulse();
     this.advanceWave(dt);

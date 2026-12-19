@@ -72,6 +72,17 @@ export function fluxGlyph(ink,s,t){
 }
 export function fieldLights(ink,w,t,settings){
   const gain=settings.bloom?(settings.reduced?.53:1):.32;
+  if(w.healthPack && !w.over){
+    const {x,y,expires}=w.healthPack;
+    const beat=settings.reduced?0:Math.sin(t*5);
+    ink.halo(x,y,3.6+.35*beat,0x22ff78,.23+.04*beat);
+    const badge=pen(ink,x,y,0);
+    badge.poly([[-.8,1.25],[.8,1.25],[1.25,.8],[1.25,-.8],[.8,-1.25],[-.8,-1.25],[-1.25,-.8],[-1.25,.8]],
+      0x03140d,0x54ffad,.14);
+    badge.line(-.8,0,.8,0,.48,0xdefff1);
+    badge.line(0,-.8,0,.8,.48,0xdefff1);
+    ink.arc(x,y,1.73,Math.PI/2,TAU*(expires-w.time)/16,.12,0x62ffb4,.9,48);
+  }
   if(!w.over)ink.halo(w.player.x,w.player.y,3.25,0x419bff,.28*gain);
   for(const e of w.enemies){
     const r=e.type==='well'?8.5:2.65;

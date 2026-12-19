@@ -26,10 +26,10 @@ test('swept collision picks the first intersection even for a long segment',()=>
   w.advanceShot({x:0,y:0,vx:600,vy:0,life:1},STEP,[]);assert.ok(near.dead&&!far.dead);
 });
 test('warnings are harmless and safe spawn placement respects the player',()=>{
-  const w=fixture();w.player.x=30;w.player.y=10;w.player.grace=0;
+  const w=fixture(),hull=w.player.hull;w.player.x=30;w.player.y=10;w.player.grace=0;
   const e=w.spawn('stalker',31,10);assert.ok(Math.hypot(e.x-30,e.y-10)>=15);
-  e.x=30;e.y=10;w.step(STEP,idle);assert.equal(w.player.hull,3);
-  e.warn=0;w.step(STEP,idle);assert.equal(w.player.hull,2);
+  e.x=30;e.y=10;w.step(STEP,idle);assert.equal(w.player.hull,hull);
+  e.warn=0;w.step(STEP,idle);assert.equal(w.player.hull,hull-1);
 });
 test('Spinner banks inward and Stalker evades only on a threatening trajectory',()=>{
   const w=fixture(),b=enemy(w,'spinner',ARENA.halfWidth-1.03,0);b.vx=8;b.vy=0;
@@ -60,7 +60,7 @@ test('expiry and same-tick removals leave no skipped projectiles',()=>{
   const w=fixture();tick(w,120,{...idle,fire:true});assert.ok(w.shots.length>0);tick(w,180);assert.equal(w.shots.length,0);
 });
 test('hull damage ends the run and stepping after death cannot award score',()=>{
-  const w=fixture();for(let i=0;i<3;i++){w.player.grace=0;w.hurt();}
+  const w=fixture(),hull=w.player.hull;for(let i=0;i<hull;i++){w.player.grace=0;w.hurt();}
   assert.ok(w.over);const t=w.time;tick(w,60,{...idle,fire:true});assert.equal(w.time,t);assert.equal(w.player.hull,0);
 });
 test('dense, opposing well and detonation forces stay finite with all edges pinned',()=>{

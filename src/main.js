@@ -21,10 +21,10 @@ export async function start(){
   function newRun(){
     if(contextLost)return;
     audio.unlock();audio.chirp();world.reset();display.effects.reset();display.resetCamera(world.player);prior=profile.best;sceneTime=0;
-    enter('play');ui.tick(world,0,true);
+    enter('play');ui.tick(world,0,true);$('screen').focus({preventScroll:true});
   }
   function pause(){if(state==='play'){enter('pause');ui.open('pause');}}
-  function resume(){if(state==='pause'&&!contextLost){audio.unlock();enter('play');ui.tick(world,0,true);}}
+  function resume(){if(state==='pause'&&!contextLost){audio.unlock();enter('play');ui.tick(world,0,true);$('screen').focus({preventScroll:true});}}
   function results(){
     if(lab){menu();return;}
     if(world.score>0){profile.scores.push(world.score);profile.scores.sort((a,b)=>b-a);profile.scores.length=Math.min(10,profile.scores.length);}
@@ -32,16 +32,16 @@ export async function start(){
     enter('results');ui.tick(world,0,true);ui.results(world,prior);
   }
   function menu(){
-    lab?.dispose();lab=null;display.effects.reset();enter('menu');$('launch').focus({preventScroll:true});
+    lab?.dispose();lab=null;world.reset();display.effects.reset();display.resetCamera(world.player);sceneTime=0;enter('menu');$('launch').focus({preventScroll:true});
   }
   function back(){
-    if(ui.panel==='settings'||ui.panel==='manual'||ui.panel==='scores'){
+    if(ui.panel==='settings'||ui.panel==='manual'){
       if(state==='pause')ui.open('pause');else ui.close();return;
     }
     if(state==='play')pause();else if(state==='pause')resume();else if(state==='results')menu();
   }
   function confirm(){
-    if(ui.panel==='settings'||ui.panel==='manual'||ui.panel==='scores'){back();return;}
+    if(ui.panel==='settings'||ui.panel==='manual'){back();return;}
     if(state==='menu'||state==='results')newRun();else if(state==='pause')resume();
   }
   const actions={
@@ -94,7 +94,7 @@ export async function start(){
     const animated=state==='play'||state==='dying';
     const minFrame=state==='menu'&&!settings.reduced?1000/30:1000/15;
     if(animated||now-lastPaint>=minFrame){
-      display.render(world,state==='menu',sceneTime,state==='pause'||state==='results'?0:(Number.isFinite(lastPaint)?Math.min(.1,(now-lastPaint)/1000):dt));lastPaint=now;
+      display.render(world,false,sceneTime,state==='pause'||state==='results'?0:(Number.isFinite(lastPaint)?Math.min(.1,(now-lastPaint)/1000):dt));lastPaint=now;
     }
   }
   const canvas=$('screen');
@@ -109,7 +109,7 @@ export async function start(){
     if(e.persisted){pause();return;}
     stopped=true;cancelAnimationFrame(frameId);input.dispose();display.dispose();audio.dispose();
   });
-  ui.setScene('menu');$('launch').disabled=false;$('launch-label').textContent='Start game';
+  ui.setScene('menu');$('launch').disabled=false;$('launch-label').textContent='Play';
   const params=new URLSearchParams(location.search);
   if(params.has('lab')){
     const {installLab}=await import('./platform/lab.js');

@@ -1,39 +1,45 @@
-# Wave work — continuous, escalating rushes
+# Wave work — variable rush peaks and continuous pacing
 
-## Rhythm
+## Rhythm and encounter order
 
-All encounters share one two-second formation beat. Sectors last 16 seconds (eight beats), with the first beat 0.4 seconds into each sector. This gives exactly two seconds between scheduled beats within and across sectors. The six existing mixed formation phrases still rotate in order; shorter phrases repeat within a sector. No rush has a silent tail. The sector cycle repeats indefinitely: mixed → Stalker Rush → mixed → Snake Rush.
+All encounters share a two-second formation beat. Standard sectors last 16 seconds (eight beats), with the first beat 0.4 seconds into each sector. Rush sectors start shorter and lengthen with survival time. There is no extra interval between either type of sector.
 
-| Sector | Start | Encounter | Scheduled enemies |
-| --- | --- | --- | ---: |
-| 1 | 0:00 | First contact | 32 |
-| 2 | 0:16 | Stalker Rush | 64 |
-| 3 | 0:32 | Cross current | 40 |
-| 4 | 0:48 | Snake Rush | 40 |
-| 5 | 1:04 | Fault line | 48 |
-| 6 | 1:20 | Stalker Rush II | 72 |
-| 7 | 1:36 | Event horizon | 56 |
-| 8 | 1:52 | Snake Rush II | 48 |
+Two standard sectors always open the run; the first Stalker Rush starts at 0:32. After each rush, a dedicated seeded random sampler chooses two or three standard sectors. It limits identical gap lengths to two in a row, preventing a long monotonous sequence without making the encounter order dependent on combat RNG. Stalker and Snake rushes alternate, and all six original mixed formation phrases rotate in order.
 
-Counts are scheduled attempts before the live population cap. Surviving enemies remain active across sectors.
+Example schedule, seed 42 (the later start times vary by run):
+
+| Start | Encounter | Duration | Scheduled enemies |
+| --- | --- | ---: | ---: |
+| 0:00 | First contact | 16s | 32 |
+| 0:16 | Cross current | 16s | 32 |
+| 0:32 | Stalker Rush | 6s | 24 |
+| 0:38 | Fault line | 16s | 40 |
+| 0:54 | Event horizon | 16s | 40 |
+| 1:10 | Snake Rush | 8s | 20 |
+| 1:18 | Redshift | 16s | 48 |
+| 1:34 | Critical mass | 16s | 56 |
+| 1:50 | First contact | 16s | 64 |
+| 2:06 | Stalker Rush | 14s | 60 |
+| 2:20 | Cross current | 16s | 72 |
+| 2:36 | Fault line | 16s | 72 |
+| 2:52 | Snake Rush | 16s | 48 |
+
+Counts are scheduled attempts before the live population limit. Surviving enemies are not removed when a sector ends.
 
 ## Difficulty curve
 
-The increasing formation budget uses a slightly superlinear curve: `growth(level) = level + 0.10 * level^1.5`. The level is the number of prior mixed sectors, or prior appearances of the same rush type. Difficulty grows through density rather than faster and faster beats.
+The density curve remains slightly superlinear: `growth(level) = level + 0.10 * level^1.5`.
 
-- Mixed: starts at four enemies per beat, increases after every rush, and caps at 44 scheduled enemies per beat. A well or snake formation includes ordinary escorts to maintain the budget; a full well quota cannot create an empty beat. Large formations spread into multiple ranks.
-- Stalker Rush: starts with 16 four-corner groups per sector (64 stalkers).
-- Snake Rush: starts with 10 four-corner groups per sector (40 snakes).
-- Each rush gains groups based on the same growth curve, distributing them evenly among the eight beats. All four corners are attempted before another group spawns. Late per-beat limits are 40 stalkers or 20 snakes.
+- Mixed sectors use elapsed survival time divided by 32 seconds as the level, maintaining the prior time-based pace even when the number of standard sectors varies. They start with four enemies per beat and cap at 44. Well and snake formations include ordinary escorts; a full well quota does not interrupt the beat.
+- Rush duration starts at three beats (6 seconds). For each 20 seconds of survival beyond the first rush's start, one additional beat is available, up to eight beats (16 seconds). This makes rushes substantial at roughly two minutes, without overwhelming the opening.
+- Stalker rushes start at two four-corner groups per beat, and snake rushes at 1.25 groups per beat on average. Density also increases on each reappearance using the same growth curve. Groups are spread evenly over the available beats; each group attempts one enemy per corner. The per-beat caps remain 40 stalkers or 20 snakes.
 
-The existing 84-enemy population cap and player-safe spawn redirection remain active. When the cap is full, excess arrivals are discarded without accumulating a backlog. The game continues the same encounter cycle and spawn rhythm indefinitely even at the difficulty ceiling. Faster sector transitions also mean existing sector-based enemy difficulty advances earlier in real time; enemy AI, stats, weapons, rewards and rendering are otherwise unchanged.
+The original 84-enemy population cap and safe-spawn redirection remain in force. When full, excess spawns are discarded rather than queued. Rushes do not change the pulse mechanic, damage rules, AI, rewards or rendering. Existing sector-based enemy difficulty uses the sequential sector counter, so timing of that progression varies modestly with the new sector lengths.
 
 ## Validation and tuning
 
-The rhythm, growth formula, count ceilings and corner grid are in `src/game/director.js`. The tests cover continuous cadence across sector boundaries, mixed and rush escalation, corner distribution, warning staggers, safe spawning, a full well quota, the live cap and replay reset.
+- `npm test`: 27 tests passed, including opening order, seed variation and replay, duration growth, a continuous beat across variable sectors, density ceilings, safe four-corner formations, and the live cap.
+- Three seeded 230-second scripted standard-gameplay runs reached sector 16 without disabling player damage.
+- A 900-second stress simulation with damage disabled exercised 58 sectors, reached the 84-enemy cap and maintained finite positions.
 
-- `npm test`: 26 tests passed.
-- Three seeded normal-input simulations reached sectors 11, 15 and 15 (172, 230 and 230 seconds respectively); one ended normally in defeat.
-- A 900-second simulation with damage disabled exercised 57 sectors, reached the 84-enemy cap and maintained finite positions.
-
-These are balance defaults, not a substitute for human playtesting.
+The director's timing, duration growth and gap sampler live in `src/game/director.js`. These are balance defaults pending human playtesting.

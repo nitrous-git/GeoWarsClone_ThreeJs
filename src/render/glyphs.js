@@ -1,5 +1,5 @@
 import { pen } from './pen.js';
-import { N, TAU } from '../game/rules.js';
+import { N, TAU, WEAPONS } from '../game/rules.js';
 
 export function craft(ink,p,t){
   const dx=Math.cos(p.aim),dy=Math.sin(p.aim);
@@ -34,7 +34,16 @@ export function glyph(ink,e,t){
     ink.ring(x,y,1.48+e.charge*.9,.075,0xff8b70,.8,24);
   }
 }
-export function orbitTrails(ink,e,standard){
+export function orbitTrails(ink,e,standard,reduced){
+  // Infall tracers fade before the hot disc. Only the grid and light move.
+  if(!reduced)for(let i=0;i<24;i++){
+    const u=(e.age*.55+i/24)%1,r=13-9*u;
+    const a=e.phase+i*2.4+u*u*1.9,tail=a-.035-.065*u;
+    const alpha=.62*Math.sin(Math.PI*u);
+    ink.stroke(e.x+r*Math.cos(a),e.y+r*Math.sin(a),
+      e.x+(r+.55)*Math.cos(tail),e.y+(r+.55)*Math.sin(tail),.086,
+      i%3?0x78caff:0xffc579,alpha,0);
+  }
   for(let i=0;i<e.orbits.length;i+=standard?2:1){
     const p=e.orbits[i],h=p.history;
     ink.stroke(e.x+p.x,e.y+p.y,e.x+p.x-p.vx*.036,e.y+p.y-p.vy*.036,.14,p.color,1,.85);
@@ -62,8 +71,10 @@ export function fieldLights(ink,w,t,settings){
     }
   }
   for(const b of w.shots){
-    const dx=b.vx/65,dy=b.vy/65;
-    ink.stroke(b.x,b.y,b.x-3.8*dx,b.y-3.8*dy,.58,0xff861e,gain*.65,0);
-    ink.halo(b.x,b.y,1.55,0xff9a22,.46*gain);
+    const dx=b.heading===undefined?b.vx/65:Math.cos(b.heading);
+    const dy=b.heading===undefined?b.vy/65:Math.sin(b.heading);
+    const color=WEAPONS[b.tier]?.color;
+    ink.stroke(b.x,b.y,b.x-3.8*dx,b.y-3.8*dy,.58,color??0xff861e,gain*.65,0);
+    ink.halo(b.x,b.y,1.55,color??0xff9a22,.46*gain);
   }
 }

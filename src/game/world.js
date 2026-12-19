@@ -1,4 +1,4 @@
-import { ARENA, N, TAU, WEAPONS, PULSE_TIME, clamp, rng } from './rules.js';
+import { ARENA, N, TAU, WEAPONS, FIRST_ADVANCED, ROTATION_SCORE, PULSE_TIME, clamp, rng } from './rules.js';
 import { createSpine, advanceSpine, createOrbits, advanceOrbits } from './creatures.js';
 import { PULSE_RADIUS, PULSE_DURATION } from './rules.js';
 import { Director } from './director.js';
@@ -17,7 +17,7 @@ export class World {
   }
   reset(seed=Date.now()) {
     this.random=rng(seed);this.time=0;this.score=0;this.kills=0;this.flux=0;this.chain=0;
-    this.mult=1;this.maxMult=1;this.tier=0;this.over=false;this.sequence=0;
+    this.mult=1;this.maxMult=1;this.tier=0;this.volleyIndex=0;this.rotation=0;this.over=false;this.sequence=0;
     this.player={x:0,y:0,vx:0,vy:0,a:Math.PI/2,aim:Math.PI/2,throttle:0,hull:3,grace:1.5,fire:0,pulse:0};
     this.wave=null;this.enemies=[];this.shots=[];this.shards=[];this.events=[];
     this.director.reset();this.grid.reset();this.bins.build([]);
@@ -44,11 +44,15 @@ export class World {
   }
   volley() {
     const p=this.player,weapon=WEAPONS[this.tier],x=p.x+1.25*Math.cos(p.aim),y=p.y+1.25*Math.sin(p.aim);
-    for(const offset of weapon.angles) {
-      const a=p.aim+offset, dx=Math.cos(a),dy=Math.sin(a);
-      const split=this.tier===1?Math.sign(offset)*.19:0;
-      this.shots.push({x:x-split*dy,y:y+split*dx,vx:dx*65,vy:dy*65,life:1.8,dead:false,tier:this.tier});
-    }
+    const emit=(offset,lane=0,speed=65,weave=0)=>{
+      const a=p.aim+offset,dx=Math.cos(a),dy=Math.sin(a);
+      const b={x:x-lane*Math.sin(p.aim),y:y+lane*Math.cos(p.aim),
+        vx:dx*speed,vy:dy*speed,life:1.8,dead:false,tier:this.tier};
+      if(weave){b.wx=-dy*weave;b.wy=dx*weave;}
+      this.shots.push(b);
+    };
+    if(weapon.fire)weapon.fire(emit,this.volleyIndex++);
+    else for(const offset of weapon.angles)emit(offset,this.tier===1?Math.sign(offset)*.19:0);
     this.events.push({type:'shot',x,y,a:p.aim,tier:this.tier});p.fire=weapon.interval;
   }
   destroy(e,credit=true) {
@@ -108,7 +112,7 @@ export class World {
     }
     if(e.type==='well'){
       advanceOrbits(e,dt);
-      this.grid.impulse(e.x,e.y,19,-145*dt,26*dt);
+      this.grid.vortex(e.x,e.y,e.orbitTick*dt,dt);
       const dx=e.x-p.x,dy=e.y-p.y,d=Math.hypot(dx,dy);
       if(d>1 && d<15){const pull=12*(1-d/15)**2*dt/d;p.x+=dx*pull;p.y+=dy*pull;}
       return;
@@ -179,7 +183,15 @@ export class World {
       const dx=w.x-b.x,dy=w.y-b.y,r2=dx*dx+dy*dy;
       if(r2<225&&r2>.01){const f=dt*900/(r2+8)/Math.sqrt(r2);b.vx+=dx*f;b.vy+=dy*f;}
     }
-    const dx=b.vx*dt,dy=b.vy*dt,x=b.x+dx,y=b.y+dy;
+    // Add only the change in lateral displacement, leaving gravity intact.
+    let dx=b.vx*dt,dy=b.vy*dt;
+    if(b.wx!==undefined){
+      const phase=(1.8-b.life)*14;
+      const shift=2.65*(Math.sin(phase+14*dt)-Math.sin(phase));
+      dx+=b.wx*shift;dy+=b.wy*shift;
+      b.heading=Math.atan2(dy,dx);
+    }
+    const x=b.x+dx,y=b.y+dy;
     let target=null,first=Infinity;
     this.bins.query(Math.min(x,b.x)-2,Math.min(y,b.y)-2,Math.max(x,b.x)+2,Math.max(y,b.y)+2,e=>{
       const hit=segmentCircle(b.x,b.y,dx,dy,e.x,e.y,e.r+.19);
@@ -237,8 +249,14 @@ export class World {
       if(s.age>11)s.dead=true;
     }
     for(const e of this.enemies) if(!e.dead && e.warn<=0&&(Math.hypot(e.x-p.x,e.y-p.y)<e.r+.55 || e.spine?.links.some(link=>Math.hypot(link.x-p.x,link.y-p.y)<.91)))this.hurt();
-    while(this.tier<WEAPONS.length-1 && this.score>=WEAPONS[this.tier+1].score) {
-      this.tier++;this.events.push({type:'upgrade',tier:this.tier,x:p.x,y:p.y});
+    const last=WEAPONS.length-1;
+    const rotation=Math.max(0,Math.floor((this.score-WEAPONS[last].score)/ROTATION_SCORE));
+    let tier=this.tier;
+    if(rotation>0)tier=FIRST_ADVANCED+(rotation-1)%(WEAPONS.length-FIRST_ADVANCED);
+    else while(tier<last && this.score>=WEAPONS[tier+1].score)tier++;
+    if(tier!==this.tier || rotation!==this.rotation){
+      this.rotation=rotation;this.tier=tier;this.volleyIndex=0;
+      this.events.push({type:'upgrade',tier,rotation,x:p.x,y:p.y});
     }
     compact(this.shots);compact(this.shards);compact(this.enemies);this.grid.step(dt);
   }

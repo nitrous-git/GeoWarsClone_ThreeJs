@@ -1,6 +1,7 @@
-import { STEP, rng } from '../game/rules.js';
+import { STEP, rng, WEAPONS, FIRST_ADVANCED } from '../game/rules.js';
 
-const scenes=['combat','hunter','spinner','redline','stalker','well','snake','wake','burst','mass','nova','overlap','stress'];
+const patterns=WEAPONS.slice(FIRST_ADVANCED).map(w=>w.name.toLowerCase().replace(' ','-'));
+const scenes=['combat','hunter','spinner','redline','stalker','well','snake','wake','burst','mass','nova','overlap','stress',...patterns];
 // Developer sessions use the production world, renderer, fixed step and event path.
 export function installLab(world,display,applyEvents,ui,initial){
   let scene='combat',frozen=false,frame=0;
@@ -40,14 +41,15 @@ export function installLab(world,display,applyEvents,ui,initial){
       add(scene==='burst'?'hunter':scene,scene==='snake'?32:12,4);
     }
     world.tier=['combat','stress','overlap'].includes(scene)?2:0;
+    if(patterns.includes(scene))world.tier=FIRST_ADVANCED+patterns.indexOf(scene);
     world.events.length=0;ui.tick(world,0,true);
   }
   function step(dt,input){
     const fancy=['combat','overlap','stress'].includes(scene);
     world.player.grace=0;
-    const automatic=fancy||scene==='wake';
+    const automatic=fancy||scene==='wake'||patterns.includes(scene);
     if(automatic&&!input.fire){
-      input={...input,fire:true,a:scene==='wake'?.22:Math.sin(frame*.015)*.62+.24};
+      input={...input,fire:true,a:fancy?Math.sin(frame*.015)*.62+.24:scene==='wake'?.22:0};
     }
     if(frame===125 && ['nova','stress','overlap'].includes(scene))input={...input,pulse:true};
     if(frame===45 && scene==='burst')world.destroy(world.enemies[0]);

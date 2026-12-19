@@ -21,6 +21,25 @@ export class Lattice {
       this.vy[id] += force*(dy*strength+dx*swirl);
     }
   }
+  // Pull toward a twisted rest shape. A damped spring lets shots and bursts
+  // ripple through the funnel without the center accumulating velocity.
+  vortex(x,y,time,dt){
+    const {cols,rows,sx,sy}=this,radius=21;
+    const cx=(x+ARENA.halfWidth)/sx,cy=(y+ARENA.halfHeight)/sy;
+    const gain=Math.min(1,time*2.4);
+    const left=Math.max(1,Math.ceil(cx-radius/sx)),right=Math.min(cols-2,cx+radius/sx);
+    const top=Math.min(rows-2,cy+radius/sy);
+    for(let j=Math.max(1,Math.ceil(cy-radius/sy));j<=top;j++)for(let i=left;i<=right;i++){
+      const dx=(i-cx)*sx,dy=(j-cy)*sy,d=Math.hypot(dx,dy);
+      if(d>=radius)continue;
+      const k=j*cols+i,u=1-d/radius,falloff=u*u*(3-2*u);
+      const twist=falloff*(1.25+.09*Math.sin(time*3+d*.52));
+      const scale=1-.77*falloff,c=Math.cos(twist)*scale-1,s=Math.sin(twist)*scale;
+      const force=dt*gain*falloff;
+      this.vx[k]+=force*(76*(dx*c-dy*s-this.x[k])-11*this.vx[k]);
+      this.vy[k]+=force*(76*(dy*c+dx*s-this.y[k])-11*this.vy[k]);
+    }
+  }
   wake(x,y,vx,vy,dt){
     const speed=Math.hypot(vx,vy)||1;
     const radius=3.9;

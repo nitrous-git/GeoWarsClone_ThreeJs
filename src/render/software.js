@@ -118,7 +118,7 @@ export class CanvasDisplay {
     for(const e of w.enemies){
       if(e.type==='well'&&e.warn<=0&&this.images.well.naturalWidth){
         c.save();c.translate(e.x,e.y);c.scale(1,-1);c.globalAlpha=1;c.drawImage(this.images.well,-7.1,-7.1,14.2,14.2);c.restore();
-        orbitTrails(ink,e,this.settings.quality==='standard');
+        orbitTrails(ink,e,this.settings.quality==='standard',this.settings.reduced);
       }else{c.shadowBlur=glow?4:0;c.shadowColor='#477081';glyph(ink,e,t);}
     }
     c.shadowBlur=0;

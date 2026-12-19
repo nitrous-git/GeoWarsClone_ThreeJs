@@ -1,4 +1,4 @@
-import { TAU,N,clamp,PULSE_RADIUS,PULSE_DURATION } from '../game/rules.js';
+import { TAU,WEAPONS,N,clamp,PULSE_RADIUS,PULSE_DURATION } from '../game/rules.js';
 export const PARTICLE_CAPACITY=11000;
 const spectrum=[0x54dfff,0xa481ff,0xfe69ca,0xffb43f,0x92ffb4,0xffe8be];
 export class Effects {
@@ -91,8 +91,8 @@ export class Effects {
     this.exhaust(world.player);this.tick++;
     if(this.tick%2!==0)return;
     for(const b of world.shots){
-      const a=Math.atan2(b.vy,b.vx);
-      this.spark(b.x,b.y,a,2.6,0xff942e,.16,.12,1.15,.5);
+      const a=b.heading??Math.atan2(b.vy,b.vx);
+      this.spark(b.x,b.y,a,2.6,WEAPONS[b.tier]?.color??0xff942e,.16,.12,1.15,.5);
     }
     if(this.tick%4!==0)return;
     for(const e of world.enemies){

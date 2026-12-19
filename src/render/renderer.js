@@ -106,7 +106,7 @@ export class Display {
       m.material.uniforms.time.value=t+e.phase;
       m.material.uniforms.hot.value=e.hit*8+(1-e.hp/10)*.24;
       this.lenses[holes].set(.5+(e.x-this.camera.position.x)/(2*this.hw),.5+(e.y-this.camera.position.y)/(2*this.hh),5/this.hh,1);
-      orbitTrails(this.fx,e,this.settings.quality==='standard');
+      orbitTrails(this.fx,e,this.settings.quality==='standard',this.settings.reduced);
       holes++;
     }
     for(let i=holes;i<2;i++){this.holes[i].visible=false;this.lenses[i].w=0;}

@@ -10,19 +10,54 @@ const SCORES = [
   [[.3,'pinch'],[3,'file'],[6,'cross'],[10,'rift'],[11,'snake'],[13,'bank'],[17,'mirror']],
   [[.3,'rift'],[2.8,'cross'],[6,'file'],[9,'pinch'],[12,'bank'],[13,'snake'],[15,'mirror'],[18,'file']]
 ];
+// Special sectors alternate with the existing mixed scores. Both rush types
+// recur every four sectors, growing in burst count and cadence within limits.
+function encounter(sector) {
+  if(sector%2===1){
+    const index=Math.floor((sector-1)/2)%SCORES.length;
+    return {name:SECTORS[index],score:SCORES[index]};
+  }
+  const snakes=sector%4===2, repetition=Math.floor((sector-2)/4);
+  const bursts=Math.min(snakes?7:8,(snakes?3:4)+repetition);
+  const interval=Math.max(snakes?1.55:1.35,(snakes?2.8:2.35)-repetition*(snakes?.2:.15));
+  const kind=snakes?'snakeRush':'stalkerRush';
+  return {
+    name:snakes?'Snake Rush':'Stalker Rush',
+    score:Array.from({length:bursts},(_,i)=>[.6+i*interval,kind])
+  };
+}
+
 export class Director {
   constructor() { this.reset(); }
-  reset() {this.sector=0;this.beat=0;}
+  reset() {this.sector=0;this.beat=0;this.score=[];}
   step(world) {
     const sector=1+Math.floor(world.time/22);
     if(sector!==this.sector) {
       this.sector=sector;this.beat=0;
-      world.events.push({type:'sector',sector,name:SECTORS[(sector-1)%SECTORS.length]});
+      const next=encounter(sector);this.score=next.score;
+      world.events.push({type:'sector',sector,name:next.name});
     }
-    const score=SCORES[(sector-1)%SCORES.length], phase=world.time-(sector-1)*22;
-    while(this.beat<score.length && phase>=score[this.beat][0]) this.formation(world,score[this.beat++][1]);
+    const phase=world.time-(sector-1)*22;
+    while(this.beat<this.score.length && phase>=this.score[this.beat][0]) this.formation(world,this.score[this.beat++][1]);
+  }
+  cornerRush(w,type) {
+    const {halfWidth:W,halfHeight:H}=ARENA;
+    const start=Math.floor(w.random()*4);
+    // One snake or two stalkers per corner per burst. Visit every corner before
+    // spawning a second stalker, so the existing population cap stays fair.
+    for(let i=0;i<(type==='snake'?1:2);i++){
+      for(let k=0;k<4;k++){
+        const corner=(start+k)%4,sx=corner%2?1:-1,sy=corner<2?1:-1;
+        const x=sx*(W-3-i*5-w.random()*2.5);
+        const y=sy*(H-3-(1-i)*3-w.random()*2.5);
+        w.spawn(type,x,y,k*.06+i*.24);
+      }
+    }
   }
   formation(w,kind) {
+    if(kind==='snakeRush'||kind==='stalkerRush'){
+      this.cornerRush(w,kind==='snakeRush'?'snake':'stalker');return;
+    }
     const {halfWidth:W,halfHeight:H}=ARENA;
     const side=Math.floor(w.random()*4), center=(w.random()-.5)*.65;
     const count=Math.min(7,3+Math.floor(this.sector/3));

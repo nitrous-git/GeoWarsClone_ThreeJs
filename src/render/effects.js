@@ -110,7 +110,7 @@ export class Effects {
     const reduced=this.settings.reduced,high=this.settings.quality!=='standard';
     const phase=this.tick*.41;
     // Mirrored streams expand and cross behind the ship. Keep old sparks
-    // in world space so turns peel away from the live nozzle flames.
+    // in world space so turns peel away from the nozzles.
     const wave=Math.sin(phase)*(reduced?.14:.34)*thrust;
     for(const side of [-1,1]){
       const x=p.x+c*.87-s*side*.63,y=p.y+s*.87+c*side*.63;
@@ -118,7 +118,7 @@ export class Effects {
       const stream=side<0?0:1;
       this.streams[stream]=this.spark(x,y,angle,9+thrust*23,0x298aff,.13+thrust*.33,.12,.81,2,
         side*Math.cos(phase)*thrust*1.25,this.streams[stream]);
-      this.spark(x,y,a-side*.08,5+thrust*18,0x84faff,.09+thrust*.13,.13,.74,2);
+      this.spark(x,y,angle,5+thrust*18,0x84faff,.09+thrust*.13,.13,.74,2);
       if(reduced)continue;
       if(high||this.tick%2===0){
         this.spark(x,y,a-side*wave*.73,10+thrust*21,0x645aff,.12+thrust*.26,.10,.86,2);
@@ -131,30 +131,20 @@ export class Effects {
       }
     }
   }
-  drawJets(ink,reduce){
+  drawNozzleGlow(ink,reduce){
     const p=this.engine;
     if(!p||p.hull===0)return;
     const t=p.throttle,c=-Math.cos(p.a),s=-Math.sin(p.a);
     const pulse=reduce?0:.07*Math.sin(this.tick*.73)+.04*Math.sin(this.tick*1.21);
-    const length=(.48+2.65*t)*(1+pulse),power=Math.min(1,t*3)*(reduce?.5:1);
+    const power=(1+pulse)*Math.min(1,t*3)*(reduce?.5:1);
     for(const side of [-1,1]){
       const x=p.x+c*.87-s*side*.63,y=p.y+s*.87+c*side*.63;
       ink.halo(x,y,.55+.8*t,0x199aff,.48*power);
-      // Overlapping tapers give each jet a white throat and a blue sheath.
-      const width=.14+.19*t;
-      for(const core of [false,true]){
-        const w=core?width*.5:width,d=core?length*.57:length;
-        ink.triangle(x-s*w,y+c*w,x+s*w,y-c*w,x+c*d,y+s*d,
-          core?0xeaffff:0x167bff,(core?.87:.44)*power);
-      }
-      for(let i=1;i<=3;i++){
-        const d=length*i*.31;
-        ink.halo(x+c*d,y+s*d,width*(2.3-i*.36),0x46eaff,power*(.57-i*.12));
-      }
+      ink.halo(x,y,.42,0x84faff,.8*power);
     }
   }
   draw(ink,reduce){
-    this.drawJets(ink,reduce);
+    this.drawNozzleGlow(ink,reduce);
     for(const f of this.flares){
       const k=f.life/f.max,bright=reduce?.32:1;
       ink.halo(f.x,f.y,f.size*(1.4-.55*k),f.c,k*k*.78*bright);

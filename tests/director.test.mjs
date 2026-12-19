@@ -164,3 +164,45 @@ test('consuming combat randomness does not change the seeded encounter schedule'
     assert.deepEqual(a.director.score,b.director.score);
   }
 });
+
+test('redline spinners alternate from the opening encounter independently of other enemy IDs',()=>{
+  const w=new World(71);
+  const variants=[];
+  for(let i=0;i<8;i++){
+    for(let j=0;j<i%3;j++)w.spawn('hunter',-30,-10);
+    variants.push(Boolean(w.spawn('spinner',30,10).redline));
+  }
+  assert.deepEqual(variants,[false,true,false,true,false,true,false,true]);
+  // An explicitly placed escort doesn't consume a regular spinner slot.
+  assert.equal(w.spawn('spinner',30,10,0,true).redline,true);
+  assert.equal(Boolean(w.spawn('spinner',30,10).redline),false);
+  w.reset(71);
+  assert.equal(Boolean(w.spawn('spinner',30,10).redline),false);
+  assert.equal(w.spawn('spinner',30,10).redline,true);
+});
+
+test('mixed formations feature one redline escort without raising the arrival budget',()=>{
+  for(const kind of ['mirror','pinch']){
+    for(const budget of [4,5,17,44]){
+      const w=new World(31);
+      w.director.formation(w,kind,budget);
+      assert.equal(w.enemies.length,budget);
+      const red=w.enemies.filter(e=>e.redline);
+      assert.equal(red.length,1);
+      assert.equal(red[0].type,'spinner');
+      assert.ok(red[0].nextDash>=1.1&&red[0].nextDash<=2.5);
+      assert.equal(red[0].charge,0);
+      assert.equal(red[0].dash,0);
+    }
+  }
+});
+
+test('the first normal encounter includes redlines and other formations retain their counts',()=>{
+  const first=planRun(new World(17),1)[0];
+  const bursts=sampleSector(first);
+  assert.equal(bursts.flat().length,scheduled(first));
+  assert.equal(bursts.flat().filter(e=>e.redline).length,6);
+  assert.equal(bursts[0].filter(e=>e.redline).length,0);
+  assert.equal(bursts[1].filter(e=>e.redline).length,1);
+  assert.equal(bursts[2].filter(e=>e.redline).length,2);
+});

@@ -17,12 +17,12 @@ export class World {
   }
   reset(seed=Date.now()) {
     this.random=rng(seed);this.time=0;this.score=0;this.kills=0;this.flux=0;this.chain=0;
-    this.mult=1;this.maxMult=1;this.tier=0;this.volleyIndex=0;this.rotation=0;this.over=false;this.sequence=0;
+    this.mult=1;this.maxMult=1;this.tier=0;this.volleyIndex=0;this.rotation=0;this.over=false;this.sequence=0;this.spinnerSequence=0;
     this.player={x:0,y:0,vx:0,vy:0,a:Math.PI/2,aim:Math.PI/2,throttle:0,hull:3,grace:1.5,fire:0,pulse:0};
     this.wave=null;this.enemies=[];this.shots=[];this.shards=[];this.events=[];
     this.director.reset();this.grid.reset();this.bins.build([]);
   }
-  spawn(type,x,y,delay=0) {
+  spawn(type,x,y,delay=0,forceRedline=false) {
     if(this.enemies.length>=84) return;
     const p=this.player;
     // Mirror a close arrival through the arena center, including interior wells.
@@ -35,7 +35,9 @@ export class World {
     const e={id:++this.sequence,type,x,y,a,vx:Math.cos(a)*8,vy:Math.sin(a)*8,
       r:N[type].radius,hp:N[type].hp,warn,warnTotal:warn,hit:0,dodge:0,dodgeDir:1,
       dodgeTime:0,age:0,phase:this.random()*TAU,dead:false};
-    if(type==='spinner' && this.director.sector>=3 && e.id%3===0){
+    // Alternate regular and redline spinners from the first encounter.
+    // Dedicated escorts don't consume the normal spinner alternation.
+    if(type==='spinner' && (forceRedline || ++this.spinnerSequence%2===0)){
       e.redline=true;e.charge=0;e.dash=0;e.nextDash=1.1+this.random()*1.4;
     }
     if(type==='snake')e.spine=createSpine(x,y);

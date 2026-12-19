@@ -104,7 +104,7 @@ export class Director {
     ][s];
     // Large late-game formations use multiple ranks with an even spread
     // instead of piling up at a clamped edge coordinate.
-    const line=(s,n,type,spacing,stagger=0,wing=false)=>{
+    const line=(s,n,type,spacing,stagger=0,{wing=false,redlineEscort=false}={})=>{
       const ranks=Math.ceil(n/12);
       for(let r=0;r<ranks;r++){
         const size=Math.floor((r+1)*n/ranks)-Math.floor(r*n/ranks);
@@ -113,7 +113,10 @@ export class Director {
         const delay=Math.min(stagger,.75/Math.max(1,size-1));
         for(let i=0;i<size;i++){
           const offset=i-(size-1)/2;
-          w.spawn(type,...edge(s,mid+offset*step,2+r*3.5+(wing?Math.abs(offset)*1.5:0)),i*delay+r*.04);
+          // Replace a single hunter slot with a charging spinner so
+          // mixed formations can feature redlines beyond spinner banks.
+          const escort=redlineEscort&&r===0&&i===Math.floor(size/2);
+          w.spawn(escort?'spinner':type,...edge(s,mid+offset*step,2+r*3.5+(wing?Math.abs(offset)*1.5:0)),i*delay+r*.04,escort);
         }
       }
     };
@@ -128,10 +131,10 @@ export class Director {
       // A full well quota must not create an empty beat.
       line(side,budget-(wellRoom?1:0),'hunter',.18,.075);
     } else if(kind==='wing'){
-      line(side,budget,'hunter',.18,.075,true);
+      line(side,budget,'hunter',.18,.075,{wing:true});
     } else if(kind==='mirror'||kind==='pinch'){
       line(side,split,kind==='pinch'?'stalker':'hunter',.21,.075);
-      line(side^1,budget-split,'hunter',.21,.075);
+      line(side^1,budget-split,'hunter',.21,.075,{redlineEscort:true});
     } else if(kind==='bank') line(side,budget,'spinner',.31,.12);
     else if(kind==='file') line(side,budget,'stalker',.07,.24);
     else {line(side,split,'spinner',.3,.08);line((side+2)%4,budget-split,'hunter',.25,.09);}

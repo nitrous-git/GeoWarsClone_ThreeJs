@@ -116,17 +116,17 @@ export class Effects {
       const x=p.x+c*.87-s*side*.63,y=p.y+s*.87+c*side*.63;
       const angle=a+side*wave;
       const stream=side<0?0:1;
-      this.streams[stream]=this.spark(x,y,angle,9+thrust*23,0x298aff,.13+thrust*.33,.12,.81,2,
+      this.streams[stream]=this.spark(x,y,angle,9+thrust*23,0x359aff,.13+thrust*.33,.12,.81,2,
         side*Math.cos(phase)*thrust*1.25,this.streams[stream]);
-      this.spark(x,y,angle,5+thrust*18,0x84faff,.09+thrust*.13,.13,.74,2);
+      this.spark(x,y,angle,5+thrust*18,0x449fff,.09+thrust*.13,.13,.74,2);
       if(reduced)continue;
       if(high||this.tick%2===0){
-        this.spark(x,y,a-side*wave*.73,10+thrust*21,0x645aff,.12+thrust*.26,.10,.86,2);
+        this.spark(x,y,a-side*wave*.73,10+thrust*21,0x47adff,.12+thrust*.26,.14,1.06,2);
       }
       if(high||this.tick%2===1){
         const scatter=(Math.random()-.5)*.64;
         this.spark(x,y,angle+scatter,9+thrust*(16+Math.random()*19),
-          Math.random()<.3?0xadfaff:0x369dff,.1+thrust*(.13+Math.random()*.31),
+          Math.random()<.3?0x62baff:0x369dff,.1+thrust*(.13+Math.random()*.31),
           .065+Math.random()*.05,.23+Math.random()*.47,1.8);
       }
     }
@@ -139,8 +139,8 @@ export class Effects {
     const power=(1+pulse)*Math.min(1,t*3)*(reduce?.5:1);
     for(const side of [-1,1]){
       const x=p.x+c*.87-s*side*.63,y=p.y+s*.87+c*side*.63;
-      ink.halo(x,y,.55+.8*t,0x199aff,.48*power);
-      ink.halo(x,y,.42,0x84faff,.8*power);
+      ink.halo(x,y,.55+.8*t,0x308fff,.39*power);
+      ink.halo(x,y,.42,0x449fff,.8*power);
     }
   }
   draw(ink,reduce){
@@ -157,9 +157,9 @@ export class Effects {
       const prev=p.previous;
       if(prev && prev.life>0 && prev.born===p.born-1 &&
           Math.hypot(prev.x-p.x,prev.y-p.y)<3.6){
-        const fade=prev.life/prev.max*(reduce?.32:.72);
-        ink.stroke(p.x,p.y,prev.x,prev.y,.095,0x48caff,fade);
-        if(!reduce)ink.stroke(p.x,p.y,prev.x,prev.y,.32,0x125aff,fade*.24);
+        const fade=prev.life/prev.max*(reduce?.32:.56);
+        ink.stroke(p.x,p.y,prev.x,prev.y,.095,0x389dff,fade);
+        if(!reduce)ink.stroke(p.x,p.y,prev.x,prev.y,.32,0x247eff,fade*.24);
       }
       const speed=Math.max(.01,Math.hypot(p.vx,p.vy)),k=p.length*(.25+.75*p.life/p.max)/speed;
       ink.stroke(p.x,p.y,p.x-p.vx*k,p.y-p.vy*k,p.width,p.c,(reduce?.6:1)*clamp(p.life/p.max*2,0,1),.025);

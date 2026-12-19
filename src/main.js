@@ -8,7 +8,9 @@ import { createDisplay } from './render/display.js';
 
 export async function start(){
   const profile=readProfile(),settings=profile.settings,world=new World();
-  const display=await createDisplay($('screen'),world,settings),audio=new Synth(settings);
+  const audio=new Synth(settings);
+  audio.start();
+  const display=await createDisplay($('screen'),world,settings);
   let state='menu',last=performance.now(),accumulator=0,sceneTime=0,dying=0,prior=profile.best;
   let frameId,stopped=false,contextLost=false,lastPaint=-Infinity;
   let ui,input,lab;

@@ -1,6 +1,62 @@
+// Sample short windows throughout the decoded theme. Goertzel bins measure
+// note energy across four octaves, then compare centered major/minor profiles.
+export function themeKey(buffer){
+  const samples=buffer.getChannelData(0),rate=buffer.sampleRate;
+  const stride=Math.max(1,Math.floor(rate/5000)),n=Math.floor(.36*rate/stride);
+  if(samples.length<n*stride)return null;
+  const chroma=new Float64Array(12),frame=new Float32Array(n);
+  const bins=Array.from({length:48},(_,i)=>2*Math.cos(2*Math.PI*65.4064*2**(i/12)*stride/rate));
+  for(let k=0;k<48;k++){
+    const start=Math.floor((samples.length-n*stride)*(k+.5)/48);
+    for(let j=0;j<n;j++){
+      let sum=0;
+      for(let m=0;m<stride;m++)sum+=samples[start+j*stride+m];
+      frame[j]=sum*(1-Math.cos(2*Math.PI*j/n));
+    }
+    for(let i=0;i<bins.length;i++){
+      const a=bins[i];let x=0,y=0;
+      for(let j=0;j<n;j++){const next=frame[j]+a*x-y;y=x;x=next;}
+      chroma[i%12]+=Math.sqrt(Math.max(0,x*x+y*y-a*x*y));
+    }
+  }
+  const profiles=[
+    [6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88],
+    [6.33,2.68,3.52,5.38,2.6,3.53,2.54,4.75,3.98,2.69,3.34,3.17]
+  ];
+  let best=0,key=null;
+  for(const [mode,profile] of profiles.entries()){
+    const mean=profile.reduce((a,b)=>a+b)/12;
+    const norm=Math.sqrt(profile.reduce((a,b)=>a+(b-mean)**2,0));
+    for(let root=0;root<12;root++){
+      const score=profile.reduce((a,b,i)=>a+(b-mean)*chroma[(root+i)%12],0)/norm;
+      if(score>best){best=score;key={root,minor:mode===1};}
+    }
+  }
+  return key;
+}
+
 // Gesture-unlocked signal path. Short voices disconnect on completion.
 export class Synth {
-  constructor(settings){this.settings=settings;this.voices=new Set();this.last={};}
+  constructor(settings){this.settings=settings;this.voices=new Set();this.last={};this.key={root:0,minor:false};}
+  tune(hz){
+    const {root,minor}=this.key;
+    const scale=minor?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11];
+    const midi=69+12*Math.log2(hz/440);
+    let note=Math.round(midi);
+    if(!scale.includes((note-root+120)%12))note+=midi>note?1:-1;
+    return 440*2**((note-69)/12);
+  }
+  start(){
+    // Browsers may suspend the context until a trusted gesture.
+    this.gestures=new AbortController();
+    const resume=()=>{
+      this.unlock();
+      if(this.ctx?.state==='running')this.gestures.abort();
+    };
+    for(const type of ['pointerdown','keydown','touchend','click'])
+      window.addEventListener(type,resume,{capture:true,signal:this.gestures.signal});
+    resume();
+  }
   unlock(){
     if(!this.ctx){
       const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
@@ -30,6 +86,11 @@ export class Synth {
       const track=c.createBufferSource();
       track.buffer=buffer;track.loop=true;track.connect(this.music);track.start();
       this.track=track;
+      const key=themeKey(buffer);
+      if(key){
+        this.key=key;
+        this.drone.frequency.setTargetAtTime(this.tune(this.ambientState==='well'?38.89:43.65),c.currentTime,.1);
+      }
     }catch(error){console.warn('Theme playback unavailable',error);}
     finally{this.loading=false;}
   }
@@ -42,7 +103,7 @@ export class Synth {
     if(this.ambientState===state)return;
     this.ambientState=state;
     this.air.gain.setTargetAtTime(active&&well?.047:0,this.ctx.currentTime,.32);
-    this.drone.frequency.setTargetAtTime(well?38.89:43.65,this.ctx.currentTime,.25);
+    this.drone.frequency.setTargetAtTime(this.tune(well?38.89:43.65),this.ctx.currentTime,.25);
   }
   tone(from,to,len,amp,wave='sine',delay=0,pan=0){
     const c=this.ctx;if(!c || this.settings.muted || this.voices.size>64)return;
@@ -51,6 +112,7 @@ export class Synth {
     let envelope=src,filter;
     if(hiss){src.buffer=this.noise;filter=c.createBiquadFilter();filter.type=wave==='band'?'bandpass':'lowpass';filter.Q.value=wave==='band'?1.4:.7;src.connect(filter);envelope=filter;}
     else src.type=wave;
+    if(!hiss){from=this.tune(from);to=this.tune(to);}
     const freq=hiss?filter.frequency:src.frequency;
     freq.setValueAtTime(from,t);freq.exponentialRampToValueAtTime(Math.max(15,to),t+len);
     g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(amp,t+(hiss?.0015:.004));
@@ -69,10 +131,14 @@ export class Synth {
     const tone=(f,to,d,v,w='sine',delay=0)=>this.tone(f,to,d,v,w,delay,pan);
     // Vary the attack and resonance together while keeping musical cues in tune.
     const pitch=.94+Math.random()*.12;
-    const hit=(f,to,d,v,w='sine',delay=0)=>tone(f*pitch,to*pitch,d,v*(.9+.2*Math.random()),w,delay);
+    const hit=(f,to,d,v,w='sine',delay=0)=>{
+      const jitter=w==='noise'||w==='band'?pitch:1;
+      tone(f*jitter,to*jitter,d,v*(.9+.2*Math.random()),w,delay);
+    };
     const chime=(f,v,delay=0)=>{
-      tone(f,f*.998,.34,v,'sine',delay);
-      tone(f*2.01,f*2,.13,v*.26,'sine',delay);
+      f=this.tune(f);
+      tone(f,f,.34,v,'sine',delay);
+      tone(f*2,f*2,.13,v*.26,'sine',delay);
       tone(3400,1300,.039,v*.33,'band',delay);
     };
     switch(key){
@@ -111,9 +177,12 @@ export class Synth {
       case 'arrive':hit(e.kind==='well'?680:1600,240,.24,.11,'band');break;
       case 'flux':chime(784+(e.mult||1)*44,.065);break;
       case 'heal':chime(660,.16);chime(990,.15,.09);break;
-      case 'upgrade':[523,659,784,1046].forEach((f,i)=>chime(f,.14,i*.07));break;
+      case 'upgrade':{
+        const base=440*2**((this.key.root-9)/12);
+        [0,this.key.minor?3:4,7,12].forEach((n,i)=>chime(base*2**(n/12),.14,i*.07));break;
+      }
       case 'sector':chime(220,.105);chime(330,.09,.12);break;
     }
   }
-  dispose(){this.track?.stop();this.drone?.stop();this.ctx?.close().catch(()=>{});}
+  dispose(){this.gestures?.abort();this.track?.stop();this.drone?.stop();this.ctx?.close().catch(()=>{});}
 }

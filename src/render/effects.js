@@ -7,12 +7,13 @@ export class Effects {
     this.pool=Array.from({length:PARTICLE_CAPACITY},()=>({life:0}));this.reset();
   }
   reset(){
-    this.head=0;this.tick=0;this.flares=[];this.rings=[];this.delayed=[];this.shake=0;
+    this.engine=null;this.streams=[null,null];this.head=0;this.tick=0;this.flares=[];this.rings=[];this.delayed=[];this.shake=0;
     for(const p of this.pool)p.life=0;
   }
-  spark(x,y,a,v,c,life,width,length,drag=3,spin=0){
+  spark(x,y,a,v,c,life,width,length,drag=3,spin=0,previous=null){
     const p=this.pool[this.head];this.head=(this.head+1)%PARTICLE_CAPACITY;
-    Object.assign(p,{x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,c,life,max:life,width,length,drag,spin});
+    Object.assign(p,{x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,c,life,max:life,width,length,drag,spin,previous,born:this.tick});
+    return p;
   }
   burst(x,y,n,c,speed,kind=''){
     n=Math.max(1,Math.round(n*(this.settings.quality==='standard'?.48:1)*(this.settings.reduced?.42:1)));
@@ -103,17 +104,57 @@ export class Effects {
   }
   exhaust(p){
     const thrust=p.throttle||0;
-    if(thrust<.025)return;
+    this.engine=thrust>=.025 && p.hull!==0?p:null;
+    if(!this.engine){this.streams.fill(null);return;}
     const a=p.a+Math.PI,c=Math.cos(a),s=Math.sin(a);
+    const reduced=this.settings.reduced,high=this.settings.quality!=='standard';
+    const phase=this.tick*.41;
+    // Mirrored streams expand and cross behind the ship. Keep old sparks
+    // in world space so turns peel away from the live nozzle flames.
+    const wave=Math.sin(phase)*(reduced?.14:.34)*thrust;
     for(const side of [-1,1]){
       const x=p.x+c*.87-s*side*.63,y=p.y+s*.87+c*side*.63;
-      const oscillation=side*Math.sin(this.tick*.38)*.27;
-      this.spark(x,y,a+oscillation+(Math.random()-.5)*.16,9+thrust*22,0x4299ff,
-        .13+thrust*.29,.15,.94,2,side*Math.sin(this.tick*.2)*2);
-      this.spark(x,y,a,5+thrust*18,0xd4fdff,.11+thrust*.12,.16,.65,2);
+      const angle=a+side*wave;
+      const stream=side<0?0:1;
+      this.streams[stream]=this.spark(x,y,angle,9+thrust*23,0x298aff,.13+thrust*.33,.12,.81,2,
+        side*Math.cos(phase)*thrust*1.25,this.streams[stream]);
+      this.spark(x,y,a-side*.08,5+thrust*18,0x84faff,.09+thrust*.13,.13,.74,2);
+      if(reduced)continue;
+      if(high||this.tick%2===0){
+        this.spark(x,y,a-side*wave*.73,10+thrust*21,0x645aff,.12+thrust*.26,.10,.86,2);
+      }
+      if(high||this.tick%2===1){
+        const scatter=(Math.random()-.5)*.64;
+        this.spark(x,y,angle+scatter,9+thrust*(16+Math.random()*19),
+          Math.random()<.3?0xadfaff:0x369dff,.1+thrust*(.13+Math.random()*.31),
+          .065+Math.random()*.05,.23+Math.random()*.47,1.8);
+      }
+    }
+  }
+  drawJets(ink,reduce){
+    const p=this.engine;
+    if(!p||p.hull===0)return;
+    const t=p.throttle,c=-Math.cos(p.a),s=-Math.sin(p.a);
+    const pulse=reduce?0:.07*Math.sin(this.tick*.73)+.04*Math.sin(this.tick*1.21);
+    const length=(.48+2.65*t)*(1+pulse),power=Math.min(1,t*3)*(reduce?.5:1);
+    for(const side of [-1,1]){
+      const x=p.x+c*.87-s*side*.63,y=p.y+s*.87+c*side*.63;
+      ink.halo(x,y,.55+.8*t,0x199aff,.48*power);
+      // Overlapping tapers give each jet a white throat and a blue sheath.
+      const width=.14+.19*t;
+      for(const core of [false,true]){
+        const w=core?width*.5:width,d=core?length*.57:length;
+        ink.triangle(x-s*w,y+c*w,x+s*w,y-c*w,x+c*d,y+s*d,
+          core?0xeaffff:0x167bff,(core?.87:.44)*power);
+      }
+      for(let i=1;i<=3;i++){
+        const d=length*i*.31;
+        ink.halo(x+c*d,y+s*d,width*(2.3-i*.36),0x46eaff,power*(.57-i*.12));
+      }
     }
   }
   draw(ink,reduce){
+    this.drawJets(ink,reduce);
     for(const f of this.flares){
       const k=f.life/f.max,bright=reduce?.32:1;
       ink.halo(f.x,f.y,f.size*(1.4-.55*k),f.c,k*k*.78*bright);
@@ -122,6 +163,14 @@ export class Effects {
     }
     for(const p of this.pool){
       if(p.life<=0)continue;
+      // Break the ribbon on sharp turns and when the pool recycles a spark.
+      const prev=p.previous;
+      if(prev && prev.life>0 && prev.born===p.born-1 &&
+          Math.hypot(prev.x-p.x,prev.y-p.y)<3.6){
+        const fade=prev.life/prev.max*(reduce?.32:.72);
+        ink.stroke(p.x,p.y,prev.x,prev.y,.095,0x48caff,fade);
+        if(!reduce)ink.stroke(p.x,p.y,prev.x,prev.y,.32,0x125aff,fade*.24);
+      }
       const speed=Math.max(.01,Math.hypot(p.vx,p.vy)),k=p.length*(.25+.75*p.life/p.max)/speed;
       ink.stroke(p.x,p.y,p.x-p.vx*k,p.y-p.vy*k,p.width,p.c,(reduce?.6:1)*clamp(p.life/p.max*2,0,1),.025);
     }
